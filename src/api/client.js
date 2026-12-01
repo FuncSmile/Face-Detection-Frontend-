@@ -140,15 +140,40 @@ export const api = {
     }),
 
   // Logs & Stats
-  listLogs: ({ cameraId = null, limit = 15, skip = 0 } = {}) => {
+  listLogs: ({ cameraId = null, organizationId = null, limit = 15, skip = 0 } = {}) => {
     const params = new URLSearchParams();
     params.set('limit', String(limit));
     params.set('skip', String(skip));
     if (cameraId) params.set('camera_id', String(cameraId));
+    if (organizationId) params.set('organization_id', String(organizationId));
     return request(`/api/logs?${params.toString()}`);
   },
-  getStats: (periodHours = 24) => request(`/api/logs/stats?period_hours=${periodHours}`),
+  getStats: (periodHours = 24, organizationId = null) => {
+    const params = new URLSearchParams();
+    params.set('period_hours', String(periodHours));
+    if (organizationId) params.set('organization_id', String(organizationId));
+    return request(`/api/logs/stats?${params.toString()}`);
+  },
 
   // Organizations
-  listOrganizations: () => request('/api/organizations?limit=100'),
+  listOrganizations: (category = null) => {
+    const params = new URLSearchParams();
+    params.set('limit', '100');
+    if (category) params.set('category', category);
+    return request(`/api/organizations?${params.toString()}`);
+  },
+  createOrganization: (payload) =>
+    request('/api/organizations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateOrganization: (orgId, payload) =>
+    request(`/api/organizations/${orgId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteOrganization: (orgId) =>
+    request(`/api/organizations/${orgId}`, {
+      method: 'DELETE',
+    }),
 };

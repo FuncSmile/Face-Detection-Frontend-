@@ -137,6 +137,10 @@
   vertical-align: middle;
 }
 
+.material-symbols-outlined.hidden {
+  display: none;
+}
+
 /* Native Modal Dialog: prevent page scroll chaining & style backdrop */
 dialog:modal {
   overscroll-behavior: contain;
