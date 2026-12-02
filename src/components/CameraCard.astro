@@ -9,7 +9,8 @@ export interface Props {
 const { camera } = Astro.props;
 const statusColor = getStatusColor(camera.status);
 const statusLabel = getStatusLabel(camera.status);
-const snapshotSrc = camera.snapshot_url;
+const PUBLIC_API_KEY = import.meta.env.PUBLIC_API_KEY || null;
+const snapshotSrc = camera.snapshot_url + (PUBLIC_API_KEY ? `?api_key=${PUBLIC_API_KEY}` : '');
 const hasSnapshot = true; // Always true since backend generates stream_url + snapshot_url
 const isLive = camera.status === 'online';
 const isDisabled = !camera.is_active;

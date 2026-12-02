@@ -92,7 +92,7 @@ const isLive = camera?.status === 'online' && camera?.is_active;
         <div class="video-container" id="video-container">
           {isLive ? (
             <img
-              src={snapshotUrl}
+              src={streamUrl}
               alt={`${camera.location_name} live feed`}
               class="video-feed"
               id="video-feed"
@@ -195,16 +195,15 @@ const isLive = camera?.status === 'online' && camera?.is_active;
 </Layout>
 
 <script>
-  // Client-side snapshot refresh for live cameras
+  // --- Real-time MJPEG stream untuk camera online ---
   const isLive = document.querySelector('.status-online');
   if (isLive) {
     const feed = document.getElementById('video-feed');
     if (feed) {
-      // Refresh snapshot every 3 seconds
-      setInterval(() => {
-        const url = feed.src.split('?')[0];
-        feed.src = url + '?_=' + Date.now();
-      }, 3000);
+      // Stream URL sudah di-set dari server-side template (streamUrl),
+      // jadi browser langsung memutar MJPEG secara real-time.
+      // Tidak perlu interval refresh — MJPEG adalah stream kontinu.
+      console.log('MJPEG stream active');
     }
   }
 </script>

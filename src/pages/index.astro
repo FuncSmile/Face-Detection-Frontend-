@@ -116,6 +116,7 @@ const totalFaces = cameras?.items?.reduce((s, c) => s + c.detected_faces, 0) ?? 
   (function() {
     const baseUrl = import.meta.env.PUBLIC_API_URL || 'http://localhost:8000/api';
     const apiKey = import.meta.env.PUBLIC_API_KEY || null;
+    const apiKeySuffix = apiKey ? `?api_key=${apiKey}` : '';
 
     async function refresh() {
       try {
@@ -141,12 +142,27 @@ const totalFaces = cameras?.items?.reduce((s, c) => s + c.detected_faces, 0) ?? 
       } catch {}
     }
 
+    // Refresh snapshot images every 10 seconds (hanya yang live)
+    function refreshSnapshots() {
+      const imgs = document.querySelectorAll('.preview-img');
+      imgs.forEach((img) => {
+        const src = img.getAttribute('src') || '';
+        // Hanya refresh snapshot endpoint, bukan MJPEG stream
+        if (src.includes('/snapshot')) {
+          const base = src.split('?')[0];
+          img.src = base + apiKeySuffix + '&_=' + Date.now();
+        }
+      });
+    }
+
     // Refresh when page becomes visible again
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) refresh();
     });
     // Initial refresh after mount
     setTimeout(refresh, 5000);
+    // Refresh snapshot images periodically
+    setInterval(refreshSnapshots, 10000);
   })();
 </script>
 
