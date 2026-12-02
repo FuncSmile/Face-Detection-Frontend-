@@ -1,11 +1,266 @@
 ---
-import Welcome from '../components/Welcome.astro';
 import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import CameraCard from '../components/CameraCard.astro';
+import AddCameraCard from '../components/AddCameraCard.astro';
+import FloatingSidebar from '../components/FloatingSidebar.tsx';
 
-// Welcome to Astro! Wondering what to do next? Check out the Astro documentation at https://docs.astro.build
-// Don't want to use any of this? Delete everything in this file, the `assets`, `components`, and `layouts` directories, and start fresh.
+const PUBLIC_API_URL = import.meta.env.PUBLIC_API_URL || 'http://localhost:8000/api';
+const PUBLIC_API_KEY = import.meta.env.PUBLIC_API_KEY || null;
+
+interface CameraData {
+  items: Array<{
+    id: number;
+    location_name: string;
+    brand: string;
+    source_type: string;
+    ip_address: string | null;
+    status: string;
+    ai_status: string;
+    ai_error: string | null;
+    is_active: boolean;
+    is_webcam: boolean;
+    display_url: string;
+    fps: number;
+    reconnects: number;
+    detected_faces: number;
+    stream_url: string;
+    snapshot_url: string;
+    last_frame_at: string | null;
+    last_error: string | null;
+    created_at: string;
+  }>;
+  total: number;
+}
+
+interface HealthData {
+  status: string;
+  cameras_total: number;
+  cameras_online: number;
+  cameras_reconnecting: number;
+}
+
+let cameras: CameraData | null = null;
+let health: HealthData | null = null;
+
+try {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (PUBLIC_API_KEY) headers['X-API-Key'] = PUBLIC_API_KEY;
+
+  const [camRes, healthRes] = await Promise.all([
+    fetch(`${PUBLIC_API_URL}/cameras`, { headers }),
+    fetch(`${PUBLIC_API_URL}/health`, { headers }),
+  ]);
+  if (camRes.ok) cameras = await camRes.json();
+  if (healthRes.ok) health = await healthRes.json();
+} catch (e) {
+  console.warn('Failed to fetch initial data:', e);
+}
+
+const totalFaces = cameras?.items?.reduce((s, c) => s + c.detected_faces, 0) ?? 0;
 ---
 
 <Layout>
-	<Welcome />
+  <Header camerasOnline={health?.cameras_online} camerasTotal={health?.cameras_total} />
+  <div class="workspace" id="workspace">
+    <main class="main-content" id="main-content">
+      <div class="page-head">
+        <span class="eyebrow">Monitoring</span>
+        <h1 class="page-title">Camera Workspace</h1>
+        <p class="page-desc">Monitor camera feeds and face detection activity across your organization.</p>
+        <div class="summary-bar" id="summary-bar">
+          <div class="summary-item">
+            <span class="summary-value" id="total-cameras">{cameras?.total ?? 0}</span>
+            <span class="summary-label">Total Cameras</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-value online-count" style="color: var(--sv-success)">
+              {health?.cameras_online ?? 0}
+            </span>
+            <span class="summary-label">Online</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-value" style="color: var(--sv-accent)">
+              {totalFaces}
+            </span>
+            <span class="summary-label">Detected Faces</span>
+          </div>
+        </div>
+      </div>
+
+      {cameras && cameras.items && cameras.items.length > 0 ? (
+        <div class="camera-grid" id="camera-grid">
+          {cameras.items.map((cam) => (
+            <CameraCard camera={cam} />
+          ))}
+          <AddCameraCard />
+        </div>
+      ) : (
+        <div class="empty-state">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--sv-text-muted)">
+            <path d="M23 7l-7 5 7 5V7z"/>
+            <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+          </svg>
+          <h3>No cameras connected</h3>
+          <p>Add your first camera to start monitoring face detection activity.</p>
+        </div>
+      )}
+    </main>
+
+    <FloatingSidebar client:only="react" />
+  </div>
 </Layout>
+
+<script>
+  // Client-side data refresh every 15 seconds for dashboard freshness
+  (function() {
+    const baseUrl = import.meta.env.PUBLIC_API_URL || 'http://localhost:8000/api';
+    const apiKey = import.meta.env.PUBLIC_API_KEY || null;
+
+    async function refresh() {
+      try {
+        const headers = { Accept: 'application/json' };
+        if (apiKey) headers['X-API-Key'] = apiKey;
+
+        const [camRes, healthRes] = await Promise.all([
+          fetch(`${baseUrl}/cameras`, { headers }),
+          fetch(`${baseUrl}/health`, { headers }),
+        ]);
+
+        if (camRes.ok) {
+          const data = await camRes.json();
+          const totalEl = document.getElementById('total-cameras');
+          if (totalEl) totalEl.textContent = String(data.total);
+        }
+
+        if (healthRes.ok) {
+          const data = await healthRes.json();
+          const onlineEl = document.querySelector('.online-count');
+          if (onlineEl) onlineEl.textContent = String(data.cameras_online);
+        }
+      } catch {}
+    }
+
+    // Refresh when page becomes visible again
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refresh();
+    });
+    // Initial refresh after mount
+    setTimeout(refresh, 5000);
+  })();
+</script>
+
+<style>
+  .workspace {
+    display: flex;
+    min-height: calc(100vh - var(--sv-header-height));
+    position: relative;
+  }
+
+  .main-content {
+    flex: 1;
+    min-width: 0;
+    padding: var(--sv-space-lg) var(--sv-space-xl);
+    transition: padding-right 0.2s ease;
+  }
+
+  .page-head {
+    margin-bottom: var(--sv-space-lg);
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--sv-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 4px;
+    display: block;
+  }
+
+  .page-title {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--sv-text-primary);
+    margin: 0 0 4px;
+    letter-spacing: -0.02em;
+  }
+
+  .page-desc {
+    font-size: 13px;
+    color: var(--sv-text-secondary);
+    margin: 0 0 var(--sv-space-md);
+    line-height: 1.5;
+  }
+
+  .summary-bar {
+    display: flex;
+    gap: var(--sv-space-xl);
+    flex-wrap: wrap;
+  }
+
+  .summary-item {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .summary-value {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--sv-text-primary);
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  .summary-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--sv-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .camera-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: var(--sv-space-md);
+  }
+
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: var(--sv-space-2xl) var(--sv-space-lg);
+    text-align: center;
+    border: 1px dashed var(--sv-border);
+    border-radius: var(--sv-radius-lg);
+    background: var(--sv-surface);
+    margin-top: var(--sv-space-xl);
+  }
+
+  .empty-state h3 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--sv-text-primary);
+    margin: 0;
+  }
+
+  .empty-state p {
+    font-size: 13px;
+    color: var(--sv-text-secondary);
+    margin: 0;
+    max-width: 320px;
+  }
+
+  @media (max-width: 768px) {
+    .main-content {
+      padding: var(--sv-space-md);
+    }
+    .camera-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

@@ -1,0 +1,228 @@
+---
+import type { CameraOut } from '../lib/api';
+import { getStatusLabel, getStatusColor, formatTime } from '../lib/stores';
+
+export interface Props {
+  camera: CameraOut;
+}
+
+const { camera } = Astro.props;
+const statusColor = getStatusColor(camera.status);
+const statusLabel = getStatusLabel(camera.status);
+const snapshotSrc = camera.snapshot_url;
+const hasSnapshot = true; // Always true since backend generates stream_url + snapshot_url
+const isLive = camera.status === 'online';
+const isDisabled = !camera.is_active;
+---
+
+<a href={`/camera/${camera.id}`} class="camera-card" aria-label={`View camera: ${camera.location_name}`}>
+  <div class="card-preview">
+    {isLive ? (
+      <img
+        src={snapshotSrc}
+        alt={`${camera.location_name} preview`}
+        class="preview-img"
+        loading="lazy"
+        onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'"
+      />
+    ) : (
+      <div class="preview-offline">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 7l-7 5 7 5V7z"/>
+          <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+        </svg>
+      </div>
+    )}
+    <div class="preview-offline-fallback" style="display:none;">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 7l-7 5 7 5V7z"/>
+        <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+      </svg>
+    </div>
+    <div class="card-status-bar">
+      <span class="status-badge" style={`background: ${statusColor}`}>
+        {statusLabel}
+      </span>
+      <span class="ai-badge" class:list={{ 'ai-active': camera.ai_status === 'active', 'ai-error': camera.ai_status === 'error' }}>
+        {camera.ai_status === 'active' ? 'AI' : camera.ai_status === 'error' ? 'AI !' : 'AI ?'}
+      </span>
+    </div>
+    {isDisabled && <div class="disabled-overlay"><span>Disabled</span></div>}
+  </div>
+  <div class="card-info">
+    <div class="card-name">{camera.location_name}</div>
+    <div class="card-meta">
+      {camera.display_url && <span class="card-location truncate">{camera.display_url}</span>}
+      {camera.last_frame_at && <span class="card-time">{formatTime(camera.last_frame_at)}</span>}
+    </div>
+    {isLive && camera.detected_faces > 0 && (
+      <div class="card-stats">
+        <span class="stat">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          {camera.detected_faces}
+        </span>
+        {camera.fps > 0 && <span class="stat">{camera.fps.toFixed(1)} FPS</span>}
+      </div>
+    )}
+  </div>
+</a>
+
+<style>
+  .camera-card {
+    display: flex;
+    flex-direction: column;
+    background: var(--sv-surface);
+    border: 1px solid var(--sv-border);
+    border-radius: var(--sv-radius-lg);
+    overflow: hidden;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    cursor: pointer;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .camera-card:hover {
+    border-color: var(--sv-accent);
+    box-shadow: var(--sv-shadow-md);
+  }
+
+  .camera-card:focus-visible {
+    outline: 2px solid var(--sv-accent);
+    outline-offset: 2px;
+  }
+
+  .card-preview {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: #0f1114;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .preview-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .preview-offline,
+  .preview-offline-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: #4a4d54;
+  }
+
+  .card-status-bar {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    display: flex;
+    gap: 6px;
+    pointer-events: none;
+  }
+
+  .status-badge {
+    font-size: 10px;
+    font-weight: 600;
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 100px;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  .ai-badge {
+    font-size: 9px;
+    font-weight: 600;
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 100px;
+    background: rgba(255, 255, 255, 0.15);
+    letter-spacing: 0.02em;
+  }
+
+  .ai-active {
+    background: var(--sv-success);
+  }
+
+  .ai-error {
+    background: var(--sv-error);
+  }
+
+  .disabled-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .disabled-overlay span {
+    font-size: 11px;
+    font-weight: 500;
+    color: #fff;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .card-info {
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .card-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--sv-text-primary);
+  }
+
+  .card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--sv-text-muted);
+  }
+
+  .card-location {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .card-time {
+    flex-shrink: 0;
+  }
+
+  .card-stats {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--sv-border-subtle);
+  }
+
+  .stat {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--sv-text-secondary);
+  }
+</style>

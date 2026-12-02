@@ -1,0 +1,81 @@
+---
+
+---
+
+<div class="add-card" id="add-camera-btn" role="button" tabindex="0" aria-label="Add a new camera">
+  <div class="add-icon">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="12" y1="5" x2="12" y2="19"/>
+      <line x1="5" y1="12" x2="19" y2="12"/>
+    </svg>
+  </div>
+  <div class="add-label">Add Camera</div>
+  <div class="add-desc">Connect a new video source</div>
+</div>
+
+<script>
+  // Trigger custom event when Add Camera card is clicked
+  document.getElementById('add-camera-btn')?.addEventListener('click', () => {
+    window.dispatchEvent(new CustomEvent('open-add-camera'));
+  });
+</script>
+
+<style>
+  .add-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    aspect-ratio: 16 / 9;
+    background: var(--sv-surface);
+    border: 1.5px dashed var(--sv-border);
+    border-radius: var(--sv-radius-lg);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    color: inherit;
+    text-decoration: none;
+    min-height: 180px;
+  }
+
+  .add-card:hover {
+    border-color: var(--sv-accent);
+    background: var(--sv-accent-subtle);
+  }
+
+  .add-card:focus-visible {
+    outline: 2px solid var(--sv-accent);
+    outline-offset: 2px;
+  }
+
+  .add-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--sv-accent-light);
+    color: var(--sv-accent);
+    transition: background 0.15s;
+  }
+
+  .add-card:hover .add-icon {
+    background: var(--sv-accent);
+    color: #fff;
+  }
+
+  .add-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--sv-text-primary);
+    margin-top: 4px;
+  }
+
+  .add-desc {
+    font-size: 11px;
+    color: var(--sv-text-muted);
+    text-align: center;
+    padding: 0 16px;
+  }
+</style>

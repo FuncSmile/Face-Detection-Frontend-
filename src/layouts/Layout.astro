@@ -2,11 +2,13 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
 		<meta name="generator" content={Astro.generator} />
-		<title>Astro Basics</title>
+		<meta name="color-scheme" content="light" />
+		<meta name="api-base" content={import.meta.env.PUBLIC_API_URL || 'http://localhost:8000/api'} />
+		<meta name="api-key" content={import.meta.env.PUBLIC_API_KEY || ''} />
+		<title>SentraVision — Face Detection Dashboard</title>
 	</head>
 	<body>
 		<slot />
@@ -14,10 +16,115 @@
 </html>
 
 <style>
+	:root {
+		/* Neutral palette */
+		--sv-bg: #f5f6f8;
+		--sv-surface: #ffffff;
+		--sv-surface-hover: #f8f9fb;
+		--sv-border: #e2e4e8;
+		--sv-border-subtle: #eef0f2;
+
+		/* Text */
+		--sv-text-primary: #1a1c20;
+		--sv-text-secondary: #6b6f78;
+		--sv-text-muted: #9ca0a8;
+		--sv-text-inverse: #ffffff;
+
+		/* Accent */
+		--sv-accent: #3b49df;
+		--sv-accent-hover: #2f3bc4;
+		--sv-accent-light: #e9ebfd;
+		--sv-accent-subtle: #f4f5ff;
+
+		/* Status */
+		--sv-success: #16a34a;
+		--sv-success-bg: #eaf6ee;
+		--sv-warning: #d97706;
+		--sv-warning-bg: #fef3e7;
+		--sv-error: #dc2626;
+		--sv-error-bg: #fee9e9;
+		--sv-info: #2563eb;
+		--sv-info-bg: #e8effb;
+
+		/* Shadows */
+		--sv-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+		--sv-shadow-md: 0 2px 8px rgba(0, 0, 0, 0.06);
+		--sv-shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.08);
+
+		/* Radii */
+		--sv-radius-sm: 4px;
+		--sv-radius-md: 6px;
+		--sv-radius-lg: 8px;
+		--sv-radius-xl: 12px;
+
+		/* Typography */
+		--sv-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+			'Helvetica Neue', Arial, sans-serif;
+		--sv-font-mono: 'SF Mono', 'Cascadia Code', 'Source Code Pro', Menlo,
+			Consolas, monospace;
+
+		/* Spacing */
+		--sv-space-xs: 4px;
+		--sv-space-sm: 8px;
+		--sv-space-md: 16px;
+		--sv-space-lg: 24px;
+		--sv-space-xl: 32px;
+		--sv-space-2xl: 48px;
+
+		/* Sizing */
+		--sv-header-height: 56px;
+		--sv-sidebar-default-width: 380px;
+		--sv-sidebar-min-width: 280px;
+		--sv-sidebar-max-width: 560px;
+	}
+
+	*,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+	}
+
 	html,
 	body {
 		margin: 0;
+		padding: 0;
 		width: 100%;
-		height: 100%;
+		min-height: 100vh;
+		font-family: var(--sv-font-family);
+		font-size: 14px;
+		line-height: 1.5;
+		color: var(--sv-text-primary);
+		background: var(--sv-bg);
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+	}
+
+	a {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	button {
+		font-family: inherit;
+		font-size: inherit;
+		cursor: pointer;
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--sv-accent);
+		outline-offset: 2px;
+	}
+
+	img,
+	video {
+		max-width: 100%;
+		display: block;
+	}
+
+	/* Utility classes */
+	.truncate {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 </style>

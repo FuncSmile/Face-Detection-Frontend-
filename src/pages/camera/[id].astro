@@ -1,0 +1,517 @@
+---
+import Layout from '../../layouts/Layout.astro';
+
+export const prerender = false;
+
+const PUBLIC_API_URL = import.meta.env.PUBLIC_API_URL || 'http://localhost:8000/api';
+const PUBLIC_API_KEY = import.meta.env.PUBLIC_API_KEY || null;
+
+const { id } = Astro.params;
+
+interface CameraDetail {
+  id: number;
+  location_name: string;
+  brand: string;
+  source_type: string;
+  ip_address: string | null;
+  port: number | null;
+  username: string | null;
+  is_active: boolean;
+  is_webcam: boolean;
+  display_url: string;
+  status: string;
+  ai_status: string;
+  ai_error: string | null;
+  last_frame_at: string | null;
+  last_error: string | null;
+  fps: number;
+  reconnects: number;
+  detected_faces: number;
+  stream_url: string;
+  snapshot_url: string;
+  created_at: string;
+  alert_on_unknown: boolean;
+}
+
+let camera: CameraDetail | null = null;
+let error: string | null = null;
+
+if (id) {
+  try {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (PUBLIC_API_KEY) headers['X-API-Key'] = PUBLIC_API_KEY;
+    const res = await fetch(`${PUBLIC_API_URL}/cameras/${id}`, { headers });
+    if (res.ok) {
+      camera = await res.json();
+    } else {
+      error = `Camera not found (${res.status})`;
+    }
+  } catch (e) {
+    error = 'Failed to connect to backend';
+  }
+} else {
+  error = 'No camera ID provided';
+}
+
+const streamUrl = camera ? `${PUBLIC_API_URL}/cameras/${camera.id}/stream${PUBLIC_API_KEY ? `?api_key=${PUBLIC_API_KEY}` : ''}` : '';
+const snapshotUrl = camera ? `${PUBLIC_API_URL}/cameras/${camera.id}/snapshot${PUBLIC_API_KEY ? `?api_key=${PUBLIC_API_KEY}` : ''}` : '';
+const isLive = camera?.status === 'online' && camera?.is_active;
+---
+
+<Layout>
+  <header class="header">
+    <div class="header-left">
+      <a href="/" class="back-link" aria-label="Back to Camera Workspace">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
+        </svg>
+        <span>Camera Workspace</span>
+      </a>
+    </div>
+    <div class="header-right">
+      {camera && (
+        <div class="camera-identity">
+          <h1 class="camera-name">{camera.location_name}</h1>
+          <span class="camera-location">{camera.display_url}</span>
+        </div>
+      )}
+    </div>
+  </header>
+
+  {error ? (
+    <div class="error-page">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--sv-error)">
+        <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
+      </svg>
+      <h2>{error}</h2>
+      <a href="/" class="back-button">Back to Dashboard</a>
+    </div>
+  ) : camera ? (
+    <div class="detail-page">
+      <div class="video-section">
+        <div class="video-container" id="video-container">
+          {isLive ? (
+            <img
+              src={snapshotUrl}
+              alt={`${camera.location_name} live feed`}
+              class="video-feed"
+              id="video-feed"
+              loading="eager"
+            />
+          ) : (
+            <div class="video-offline">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 7l-7 5 7 5V7z"/>
+                <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+              </svg>
+              <span>{camera.status === 'reconnecting' ? 'Reconnecting...' : camera.status === 'starting' ? 'Starting...' : 'Camera Offline'}</span>
+            </div>
+          )}
+          <div class="video-status-bar">
+            <span class="status-indicator" class:list={{ 'status-online': camera.status === 'online', 'status-reconnecting': camera.status === 'reconnecting', 'status-stopped': camera.status === 'stopped' || camera.status === 'error' }}>
+              <span class="status-dot"></span>
+              {camera.status.charAt(0).toUpperCase() + camera.status.slice(1)}
+            </span>
+            <span class="ai-indicator" class:list={{ 'ai-online': camera.ai_status === 'active' }}>
+              AI {camera.ai_status === 'active' ? 'Active' : camera.ai_status === 'error' ? 'Error' : 'Inactive'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-grid">
+        <div class="info-panel">
+          <h3 class="panel-title">Monitoring</h3>
+          <div class="metrics-grid">
+            <div class="metric">
+              <span class="metric-value">{camera.fps.toFixed(1)}</span>
+              <span class="metric-label">FPS</span>
+            </div>
+            <div class="metric">
+              <span class="metric-value">{camera.detected_faces}</span>
+              <span class="metric-label">Detected Faces</span>
+            </div>
+            <div class="metric">
+              <span class="metric-value">{camera.reconnects}</span>
+              <span class="metric-label">Reconnections</span>
+            </div>
+            <div class="metric">
+              <span class="metric-value">{camera.last_frame_at ? new Date(camera.last_frame_at).toLocaleTimeString() : '—'}</span>
+              <span class="metric-label">Last Frame</span>
+            </div>
+          </div>
+          {camera.ai_error && (
+            <div class="ai-error-box">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              <span>{camera.ai_error}</span>
+            </div>
+          )}
+          {camera.last_error && (
+            <div class="error-box">
+              <span>Last error: {camera.last_error}</span>
+            </div>
+          )}
+        </div>
+
+        <div class="info-panel">
+          <h3 class="panel-title">Camera Details</h3>
+          <div class="details-list">
+            <div class="detail-row">
+              <span class="detail-label">Brand</span>
+              <span class="detail-value">{camera.brand}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Source</span>
+              <span class="detail-value">{camera.source_type.toUpperCase()}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">IP Address</span>
+              <span class="detail-value">{camera.ip_address || '—'}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Port</span>
+              <span class="detail-value">{camera.port || '—'}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Status</span>
+              <span class="detail-value">{camera.is_active ? 'Enabled' : 'Disabled'}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Alert on Unknown</span>
+              <span class="detail-value">{camera.alert_on_unknown ? 'Yes' : 'No'}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  ) : (
+    <div class="loading-page">
+      <div class="spinner"></div>
+      <span>Loading camera...</span>
+    </div>
+  )}
+</Layout>
+
+<script>
+  // Client-side snapshot refresh for live cameras
+  const isLive = document.querySelector('.status-online');
+  if (isLive) {
+    const feed = document.getElementById('video-feed');
+    if (feed) {
+      // Refresh snapshot every 3 seconds
+      setInterval(() => {
+        const url = feed.src.split('?')[0];
+        feed.src = url + '?_=' + Date.now();
+      }, 3000);
+    }
+  }
+</script>
+
+<style>
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--sv-header-height);
+    padding: 0 var(--sv-space-lg);
+    background: var(--sv-surface);
+    border-bottom: 1px solid var(--sv-border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    gap: var(--sv-space-md);
+  }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--sv-text-secondary);
+    padding: 6px 10px;
+    border-radius: var(--sv-radius-md);
+    transition: background 0.1s, color 0.1s;
+    text-decoration: none;
+  }
+
+  .back-link:hover {
+    background: var(--sv-bg);
+    color: var(--sv-text-primary);
+  }
+
+  .header-right {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .camera-identity {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .camera-name {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0;
+    color: var(--sv-text-primary);
+  }
+
+  .camera-location {
+    font-size: 12px;
+    color: var(--sv-text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .detail-page {
+    padding: var(--sv-space-lg) var(--sv-space-xl);
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .video-section {
+    margin-bottom: var(--sv-space-lg);
+  }
+
+  .video-container {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #0f1114;
+    border-radius: var(--sv-radius-lg);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .video-feed {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .video-offline {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    color: #4a4d54;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .video-status-bar {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    gap: 8px;
+  }
+
+  .status-indicator,
+  .ai-indicator {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 100px;
+    background: rgba(15, 17, 20, 0.75);
+    color: #9ca0a8;
+    backdrop-filter: blur(4px);
+  }
+
+  .status-online .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #16a34a;
+    display: inline-block;
+  }
+
+  .status-reconnecting .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #d97706;
+    display: inline-block;
+  }
+
+  .status-stopped .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #6b6f78;
+    display: inline-block;
+  }
+
+  .ai-online {
+    color: #16a34a;
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--sv-space-md);
+  }
+
+  .info-panel {
+    background: var(--sv-surface);
+    border: 1px solid var(--sv-border);
+    border-radius: var(--sv-radius-lg);
+    padding: var(--sv-space-md);
+  }
+
+  .panel-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--sv-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin: 0 0 var(--sv-space-md);
+  }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--sv-space-md);
+  }
+
+  .metric {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .metric-value {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--sv-text-primary);
+  }
+
+  .metric-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--sv-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .ai-error-box,
+  .error-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: var(--sv-space-md);
+    padding: 8px 10px;
+    border-radius: var(--sv-radius-md);
+    font-size: 12px;
+  }
+
+  .ai-error-box {
+    background: var(--sv-error-bg);
+    color: var(--sv-error);
+  }
+
+  .error-box {
+    background: var(--sv-warning-bg);
+    color: var(--sv-warning);
+  }
+
+  .details-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .detail-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+
+  .detail-label {
+    color: var(--sv-text-muted);
+    font-weight: 500;
+  }
+
+  .detail-value {
+    color: var(--sv-text-primary);
+    font-weight: 500;
+  }
+
+  .error-page {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 50vh;
+    text-align: center;
+    padding: var(--sv-space-xl);
+  }
+
+  .error-page h2 {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--sv-text-primary);
+    margin: 0;
+  }
+
+  .back-button {
+    padding: 8px 20px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #fff;
+    background: var(--sv-accent);
+    border-radius: var(--sv-radius-md);
+    text-decoration: none;
+  }
+
+  .loading-page {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 50vh;
+    color: var(--sv-text-secondary);
+    font-size: 14px;
+  }
+
+  .spinner {
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--sv-border);
+    border-top-color: var(--sv-accent);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  @media (max-width: 768px) {
+    .detail-grid {
+      grid-template-columns: 1fr;
+    }
+    .detail-page {
+      padding: var(--sv-space-md);
+    }
+  }
+</style>
